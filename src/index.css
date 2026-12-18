@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@layer base {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --romm-bg: #07070f;
+    --romm-bg-glow: radial-gradient(circle at 18% 0%, rgba(116, 89, 227, 0.22), transparent 44%),
+      radial-gradient(circle at 86% 8%, rgba(225, 163, 141, 0.11), transparent 36%);
+    --romm-panel: rgba(16, 12, 28, 0.94);
+    --romm-panel-solid: #120e21;
+    --romm-surface: rgba(255, 255, 255, 0.055);
+    --romm-surface-hover: rgba(255, 255, 255, 0.11);
+    --romm-border: rgba(255, 255, 255, 0.09);
+    --romm-border-strong: rgba(255, 255, 255, 0.18);
+    --romm-fg: #f8f7fc;
+    --romm-fg-secondary: rgba(248, 247, 252, 0.82);
+    --romm-fg-muted: rgba(248, 247, 252, 0.56);
+    --romm-primary: #8b74e8;
+    --romm-primary-hover: #a18fff;
+    --romm-primary-solid: #7459e3;
+    --romm-on-primary: #ffffff;
+    --romm-accent: #e1a38d;
+    --romm-gold: #ffd700;
+    --romm-fav: #ff4f6b;
+    --romm-success: #4ade80;
+    --romm-warning: #fbbf24;
+    --romm-danger: #f87171;
+    --romm-info: #93c5fd;
+    --romm-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+    --romm-card-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --romm-bg: #f5f5fa;
+    --romm-bg-glow: radial-gradient(circle at 18% 0%, rgba(85, 62, 152, 0.11), transparent 46%),
+      radial-gradient(circle at 86% 6%, rgba(168, 85, 48, 0.08), transparent 36%);
+    --romm-panel: rgba(255, 255, 255, 0.94);
+    --romm-panel-solid: #ffffff;
+    --romm-surface: rgba(17, 17, 23, 0.04);
+    --romm-surface-hover: rgba(17, 17, 23, 0.085);
+    --romm-border: rgba(17, 17, 23, 0.11);
+    --romm-border-strong: rgba(17, 17, 23, 0.22);
+    --romm-fg: #111117;
+    --romm-fg-secondary: rgba(17, 17, 23, 0.8);
+    --romm-fg-muted: rgba(17, 17, 23, 0.6);
+    --romm-primary: #553e98;
+    --romm-primary-hover: #452788;
+    --romm-primary-solid: #553e98;
+    --romm-on-primary: #ffffff;
+    --romm-accent: #a85530;
+    --romm-gold: #b8860b;
+    --romm-fav: #e11d48;
+    --romm-success: #15803d;
+    --romm-warning: #b45309;
+    --romm-danger: #b91c1c;
+    --romm-info: #1d4ed8;
+    --romm-shadow: 0 18px 40px rgba(31, 22, 68, 0.14);
+    --romm-card-shadow: 0 10px 24px rgba(31, 22, 68, 0.09);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="auto"] {
+      color-scheme: light;
+      --romm-bg: #f5f5fa;
+      --romm-bg-glow: radial-gradient(circle at 18% 0%, rgba(85, 62, 152, 0.11), transparent 46%),
+        radial-gradient(circle at 86% 6%, rgba(168, 85, 48, 0.08), transparent 36%);
+      --romm-panel: rgba(255, 255, 255, 0.94);
+      --romm-panel-solid: #ffffff;
+      --romm-surface: rgba(17, 17, 23, 0.04);
+      --romm-surface-hover: rgba(17, 17, 23, 0.085);
+      --romm-border: rgba(17, 17, 23, 0.11);
+      --romm-border-strong: rgba(17, 17, 23, 0.22);
+      --romm-fg: #111117;
+      --romm-fg-secondary: rgba(17, 17, 23, 0.8);
+      --romm-fg-muted: rgba(17, 17, 23, 0.6);
+      --romm-primary: #553e98;
+      --romm-primary-hover: #452788;
+      --romm-primary-solid: #553e98;
+      --romm-on-primary: #ffffff;
+      --romm-accent: #a85530;
+      --romm-gold: #b8860b;
+      --romm-fav: #e11d48;
+      --romm-success: #15803d;
+      --romm-warning: #b45309;
+      --romm-danger: #b91c1c;
+      --romm-info: #1d4ed8;
+      --romm-shadow: 0 18px 40px rgba(31, 22, 68, 0.14);
+      --romm-card-shadow: 0 10px 24px rgba(31, 22, 68, 0.09);
+    }
+  }
+
+  html,
+  body {
+    min-height: 100%;
+    background-color: var(--romm-bg);
+    background-image: var(--romm-bg-glow);
+    background-attachment: fixed;
+    color: var(--romm-fg);
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--romm-primary);
+    outline-offset: 2px;
+  }
+}
+
+.romm-glass-panel {
+  background: var(--romm-panel);
+  border: 1px solid var(--romm-border);
+  box-shadow: var(--romm-shadow);
+  backdrop-filter: blur(18px);
+}
+
+.romm-surface-card {
+  background: var(--romm-surface);
+  border: 1px solid var(--romm-border);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.romm-surface-card:hover {
+  background: var(--romm-surface-hover);
+  border-color: var(--romm-border-strong);
+}
+
+.romm-game-card {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+  box-shadow: var(--romm-card-shadow);
+}
+
+.romm-game-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--romm-primary) 55%, transparent);
+}
+
+.romm-status-backlog {
+  background: color-mix(in srgb, var(--romm-primary) 16%, transparent);
+  color: var(--romm-primary);
+  border: 1px solid color-mix(in srgb, var(--romm-primary) 32%, transparent);
+}
+
+.romm-status-playing {
+  background: color-mix(in srgb, var(--romm-info) 18%, transparent);
+  color: var(--romm-info);
+  border: 1px solid color-mix(in srgb, var(--romm-info) 34%, transparent);
+}
+
+.romm-status-beaten {
+  background: color-mix(in srgb, var(--romm-success) 16%, transparent);
+  color: var(--romm-success);
+  border: 1px solid color-mix(in srgb, var(--romm-success) 34%, transparent);
+}
+
+.romm-status-completed {
+  background: color-mix(in srgb, var(--romm-gold) 18%, transparent);
+  color: var(--romm-gold);
+  border: 1px solid color-mix(in srgb, var(--romm-gold) 38%, transparent);
+}
