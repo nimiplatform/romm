@@ -1,53 +1,54 @@
 schema_version: 2
-app_id: io.github.nimiplatform.romm
-profile: standalone
 manifest_role: submitted-input
+profile: standalone
+app_id: io.github.nimiplatform.romm
+public_slug: romm
 carriers:
-  - managed-web
-  - web
+  - native
+surface_tone: auto
+access_mode: guest-preview
 locales:
   en:
     display_name: RomM
-    summary: Local-first retro game museum and ROM vault across SNES, GBA, PSX, N64, Saturn, Dreamcast, and Arcade with bespoke box-art sleeves, Web Crypto SHA-256 verification, save-state & cheat vaults, LaunchBox XML/JSON/CSV portability, and an on-demand AI Retro Historian.
+    summary: Real RomM Retro Game Library Companion for Desktop connecting directly to your self-hosted RomM server via the official RomM REST API, with scoped main-process proxying, platform & collection browsing, game metadata inspection, and an on-demand Retro Guide Copilot.
   zh:
-    display_name: RomM 复古游戏博物馆
-    summary: 本地优先的多平台复古游戏库与 ROM 档案馆，涵盖 SNES、GBA、PlayStation、N64、世嘉土星、Dreamcast 与街机，支持定制盒绘陈列、CRC32/SHA-1/SHA-256 浏览器实时校验、即时存档与金手指库、策展歌单、LaunchBox XML/JSON/CSV 导入导出及按需 AI 复古游戏史学家。
-surface_tone: auto
-access_mode: guest-preview
-public_slug: romm
-routing_mode: spa
+    display_name: RomM 复古游戏库伴侣
+    summary: 原生桌面版 RomM 复古游戏库伴侣，通过官方 RomM REST API 直连您自建的 RomM 服务器，支持受控主进程代理、平台与收藏集浏览、游戏详情元数据检视以及按需复古游戏攻略副驾驶。
 app_access:
   - runtime.consume
   - integration.provide
 ai_slots:
-  - slot_id: retro_historian
+  - slot_id: guide
     capability_contract: text.generate
-    label: AI Retro Game Historian
-    description: Curates classic hidden gems and backlog picks grounded in your favorite platforms and beaten games, and provides spoiler-free retro strategy and boss hints.
+    label: Retro Guide Copilot
+    description: Grounded "What to Play Next" backlog picks, spoiler-free retro gameplay tips, manual-style control reminders, and collection curation advice grounded strictly in your live connected RomM library.
     required: true
-remote_access:
-  mode: direct
 storage_policy:
-  kind: nimi-mediated-default
-build:
-  output_dir: dist/renderer
-  build_command: pnpm run build
-  test_command: pnpm run test:app
-  targets:
-    desktop-universal:
-      payload_path: dist/renderer
-      runtime_entry: payload/index.html
-      build_command: pnpm run build
-    web:
-      payload_path: dist-web
-      runtime_entry: payload/index.html
-      build_command: pnpm run build:web
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Electron userData within the Nimi host profile (romm-companion/connection.json)
+      purpose: Stores your configured RomM server origin URL, server version, verified user summary, and auth credentials (encrypted with Electron safeStorage when available, or owner-only 0600 file fallback) used solely by the scoped main-process proxy
+      expected_size_band: Under 64 KiB
+    - path_pattern: Electron userData within the Nimi host profile (romm-companion/proxy-allowlist.json)
+      purpose: Machine-local allowlist restricting the main-process RomM proxy strictly to your configured HTTP/HTTPS RomM server origin
+      expected_size_band: Under 64 KiB
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:4490
-  web:
-    command: pnpm run dev:web
-    local_port: 4490
+    host_source_directory: src-electron
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build:electron:production
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/romm-nimi-shell-win32-x64
+      runtime_entry: payload/romm-nimi-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/romm-nimi-shell-darwin-arm64
+      runtime_entry: payload/romm-nimi-shell.app/Contents/MacOS/romm-nimi-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -64,9 +65,9 @@ safety_profile:
         export_visible_marking: not-applicable
         machine_readable_marking: absent
   data_practices:
-    publisher_direct_external_network: false
+    publisher_direct_external_network: true
     telemetry: []
-    third_party_account: none
+    third_party_account: required
     user_content_sharing: none
     commercial_features: []
     sensitive_data_categories: []

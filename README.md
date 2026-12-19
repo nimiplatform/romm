@@ -1,34 +1,29 @@
-# RomM (Nimi Local-First Edition)
+# RomM Companion (Nimi Desktop)
 
-_A sleek retro game museum, ROM metadata vault, save-state log, and cheat archive._
+_Real RomM Retro Game Library Companion connecting directly to your self-hosted RomM server via the official RomM REST API._
 
-This repository adapts [RomM](https://github.com/rommapp/romm) into a fast, standalone, local-first Nimi App (`managed-web` + `web`) built with TypeScript, Vite, React, and Tailwind CSS, preserving RomM's midnight-violet/obsidian retro museum aesthetic, adaptive dark/light themes (`surface_tone: auto`), and AGPL-3.0 license.
+This repository adapts [RomM](https://github.com/rommapp/romm) as a native Nimi Desktop (`native` Electron) companion client built with TypeScript, React, Vite, and Tailwind CSS, preserving RomM's official isotipo artwork and AGPL-3.0 license.
 
 ## Upstream Attribution & License
 
 - **Upstream repository**: https://github.com/rommapp/romm
-- **Upstream baseline commit**: `215356b` (*chore(claude): add an opt-in Bash sandbox config (#6018)*)
-- **License**: [AGPL-3.0](LICENSE) (preserved verbatim from upstream)
-- **Official brand artwork**: Preserves upstream RomM isotipo mark (`assets/icon.png`, `public/icon.png`, `public/icon.svg`) and RomM v2 color tokens
+- **License**: [AGPL-3.0](LICENSE)
+- **Official brand artwork**: Preserves upstream RomM isotipo mark (`assets/icon.png`, `public/icon.svg`)
 
-## Key Capabilities
+## Architecture
 
-- **Multi-Platform Retro Game Library**: 16 iconic classics across SNES, GBA, PlayStation, N64, Sega Saturn, Dreamcast, and Arcade with bespoke platform-framed SVG box-art sleeves, region/revision tags, CRC32/SHA-1 verification badges, play status (`Backlog | Playing | Beaten | 100% Completed`), personal star ratings, playtime tracking, and favorites.
-- **Game Detail, Save-State Vault, Cheat Vault & Web Crypto Analyzer**: Inspect metadata, log timestamped save-state milestones, store GameShark / Action Replay / Game Genie cheat notes, and drop local `.rom` / `.sav` files for live in-browser SHA-256 (Web Crypto) & CRC32 hashing.
-- **Curated Collections & Completion Analytics**: Pre-seeded playlists (*16-Bit JRPG Classics*, *Weekend Co-Op & Arcade Action*, *Golden Age Metroidvanias & Deep Cuts*), interactive SVG platform breakdown & completion charts, and full **JSON / CSV / LaunchBox XML** export & import backed by `localStorage`.
-- **On-Demand AI Retro Game Historian (`retro_historian` slot)**: Curates 3 structured retro hidden gems grounded in your favorite platforms and completed titles with 1-click **Add Pick to Library**, plus **Spoiler-Free Strategy & Boss Hints** for any selected game.
-- **Cross-App Library Integration (`integration.provide`)**: Read-only `io.github.nimiplatform.romm.library.v1` provider exposing `library.list_games` and `library.get_stats`.
+- **Real RomM Server Connection (Zero Fake Data)**: Connects directly to your own local/LAN (`http://`) or remote (`https://`) self-hosted RomM server via `GET /api/heartbeat`, `POST /api/token` (OAuth2 password grant) or Bearer/Basic auth, `GET /api/users/me`, `GET /api/platforms`, `GET /api/roms`, `GET /api/roms/{id}`, `GET /api/collections`, `GET /api/stats`, and same-origin `/assets/romm/resources/...` cover art.
+- **Scoped Main-Process Proxy (`src-electron/romm-proxy.ts`)**: Persists server origin and credentials (encrypted with OS `safeStorage` when available) under `userData/romm-companion/`, restricts outbound requests strictly to your configured origin (`403` on unconfigured hosts, cloud metadata, and link-local addresses), strips auth headers on bodyless cross-origin redirects, and fails closed (`403`, 0 bytes forwarded) on cross-origin redirects carrying a request body.
+- **On-Demand Retro Guide Copilot (`guide` slot, `Alt+R`)**: Grounded "What to Play Next" backlog picks, spoiler-free retro gameplay tips & control reminders, and collection curation advice strictly from live connected RomM metadata.
+- **Cross-App Library Integration (`integration.provide`)**: Registers `io.github.nimiplatform.romm.library.v1` exposing live server-backed `library.list_platforms`, `library.list_roms`, and `library.get_stats` (fail-closed when disconnected, never exposing raw credentials).
 
 ## Development
 
 ```bash
 pnpm install
-pnpm exec nimi-app sync
-pnpm run dev:web        # http://127.0.0.1:4490
-pnpm exec tsc --noEmit
-pnpm test
+pnpm run typecheck
+pnpm run test:app
 pnpm run build
-pnpm run build:web
-pnpm exec nimi-app check --json
-pnpm exec nimi-app pack --target desktop-universal --json
+pnpm run build:electron
+pnpm exec nimi-app check
 ```

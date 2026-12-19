@@ -1,16 +1,19 @@
 export interface RomMLogoProps {
   readonly compact?: boolean;
+  readonly size?: number;
 }
 
 /**
  * Official RomM isotipo mark (preserved from upstream AGPL-3.0 artwork).
  */
-export function RomMLogo({ compact = false }: RomMLogoProps) {
+export function RomMLogo({ compact = false, size = 36 }: RomMLogoProps) {
   return (
     <div className="flex items-center gap-2.5 select-none">
       <svg
         viewBox="0 0 270.933 270.933"
-        className="h-9 w-9 shrink-0 drop-shadow-sm"
+        width={size}
+        height={size}
+        className="shrink-0 drop-shadow-sm"
         aria-hidden="true"
       >
         <defs>
@@ -38,15 +41,21 @@ export function RomMLogo({ compact = false }: RomMLogoProps) {
       {!compact && (
         <div className="leading-none">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-lg font-extrabold tracking-tight text-[var(--romm-fg)]">
+            <span
+              className="text-lg font-extrabold tracking-tight"
+              style={{ color: 'var(--rm-text)' }}
+            >
               RomM
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--romm-primary)]">
-              Vault
+            <span
+              className="text-[10px] font-semibold uppercase tracking-[0.16em]"
+              style={{ color: 'var(--rm-accent)' }}
+            >
+              Companion
             </span>
           </div>
-          <p className="mt-0.5 text-[11px] text-[var(--romm-fg-muted)]">
-            Retro Game Museum
+          <p className="mt-0.5 text-[11px] m-0" style={{ color: 'var(--rm-text-subtle)' }}>
+            Retro Game Library
           </p>
         </div>
       )}

@@ -1,40 +1,53 @@
-# RomM — Retro Game Museum & ROM Vault
+# RomM — Self-Hosted Retro Game Library Companion
 
-RomM is a local-first retro game catalog, ROM metadata inspector, save-state log, and cheat vault covering **SNES**, **Game Boy Advance**, **PlayStation**, **Nintendo 64**, **Sega Saturn**, **Dreamcast**, and **Arcade**. Browse glossy platform box-art shelves, verify real `.rom` and `.sav` file checksums in your browser via Web Crypto SHA-256 and CRC32, curate retro playlists, track completion analytics, export or import LaunchBox XML / JSON / CSV archives, and consult an optional **AI Retro Game Historian** on demand.
+RomM is a native desktop companion for your own self-hosted [RomM](https://romm.app) retro game library server. Connect directly to your local, LAN (`http://`), or remote (`https://`) RomM server over the official RomM REST API to browse your real retro platforms, inspect game metadata and proxied cover artwork, explore your collections, consult an on-demand **Retro Guide Copilot** (`Alt+R`), and share read-only library metadata with approved Nimi apps.
+
+This app is a **real RomM companion client** — it does not bundle FastAPI, MariaDB, Valkey/Redis, or any copyrighted ROM files, and it includes zero fake demo games.
 
 ## First Steps
 
-1. **Explore the retro museum immediately** — RomM opens with 16 classic titles across 7 iconic platforms complete with custom platform box-art sleeves, region and revision badges, CRC32/SHA-1 hashes, save-state logs, and cheat notes. No account, server, or sign-in is required.
-2. **Filter by platform shelf, play status, or search** — Narrow your vault across **SNES**, **GBA**, **PlayStation**, **N64**, **Sega Saturn**, **Dreamcast**, and **Arcade**, filter by **Backlog**, **Playing**, **Beaten**, or **100% Completed**, toggle favorites, or search by title, developer, genre, filename, or checksum.
-3. **Inspect ROM metadata, save-states, cheats, and live file hashes** — Open any game card to update play status, star rating, playtime, and personal notes, log timestamped save-state milestones, store GameShark / Action Replay / Game Genie codes, or drop a local `.rom` or `.sav` file to compute real browser-side **SHA-256** and **CRC32** hashes and verify integrity.
-4. **Curate playlists & analyze completion progress** — Switch to **Collections** to manage themed playlists such as *16-Bit JRPG Classics* and *Weekend Co-Op & Arcade Action*, or open **Analytics** to inspect your platform breakdown chart, completion status ring, and full **JSON**, **CSV**, and **LaunchBox XML** export and import tools.
+1. **Have your self-hosted RomM server ready** — Ensure your RomM server is reachable over your local network (`http://192.168.x.x:8080`, `http://127.0.0.1:8080`) or HTTPS (`https://romm.example.com`).
+2. **Connect your server** — Launch RomM in Nimi, enter your server URL, and authenticate using either:
+   - **Username & Password** (exchanges credentials for an OAuth2 Bearer token via `POST /api/token`, or optional HTTP Basic Auth), or
+   - **API / Client Token** (attaches a user-supplied Bearer token).
+   Click **Test Connection** to verify `GET /api/heartbeat` and `GET /api/users/me`, then click **Connect**.
+3. **Browse platforms, collections, and game details** — Navigate platforms with real ROM counts in the sidebar, switch to **Collections** (`GET /api/collections`), search across titles (`GET /api/roms`), toggle between Grid and List layouts, and click any title to inspect full metadata (`GET /api/roms/{id}`), including genres, regions, release year, file size, summary, and proxied cover art.
+4. **Switch or disconnect anytime** — Use **Switch Server** or **Disconnect** in the sidebar to clear your saved server credentials and proxy allowlist on this PC.
 
-## Optional AI Retro Game Historian (Nimi Runtime)
+## On-Demand Retro Guide Copilot (Nimi Runtime)
 
-Click **AI Historian** in the top bar whenever you want on-demand retro curation powered by your connected Nimi PC (`retro_historian` text generation slot):
+Press **`Alt+R`** or click **Retro Guide** in the toolbar whenever you want on-demand retro gaming assistance grounded strictly in your live connected RomM library (`guide` text generation slot):
 
-- **Curate Classic Hidden Gems & Backlog Picks** — Analyzes your favorite platforms, top-rated classics, and beaten games to recommend 3 tailored retro titles with platform, year, developer, genres, and historical pitch, plus a **1-click Add Pick to Library** button.
-- **Spoiler-Free Strategy & Boss Hints** — Generates structured, spoiler-conscious progression nudges, loadout tips, and missable warnings for any game in your vault, with one-click saving to your playthrough notes.
+- **What to Play Next** — Recommends backlog picks directly from the real platforms and games currently loaded from your RomM server.
+- **Spoiler-Free Tips & Controls** — Provides spoiler-free progression tips and manual-style control reminders grounded in the selected game's real platform, genres, regions, and metadata.
+- **Collection Curation** — Suggests themed collections and library organization ideas built strictly from your live RomM catalog and existing collections.
 
-If Nimi is disconnected or `retro_historian` is not configured yet, invoking an AI action opens Nimi Center to guide setup while preserving your entire local library, save-states, cheats, and collections untouched.
+Connecting to your RomM server and browsing your entire library work directly without Nimi sign-in. Connecting Nimi Runtime is requested only on demand when you invoke the Retro Guide Copilot or register cross-app integrations.
 
 ## Cross-App Library Integration
 
-When connected to Nimi Runtime, RomM passively registers a read-only local integration (`io.github.nimiplatform.romm.library.v1`) exposing `library.list_games` and `library.get_stats` so approved Nimi Apps can read your filtered retro catalog or completion statistics.
+When connected to Nimi Runtime, RomM registers the read-only integration `io.github.nimiplatform.romm.library.v1` backed live by your connected RomM server:
 
-## Data & Privacy
+- `library.list_platforms`: lists real retro platforms and ROM counts from `GET /api/platforms`.
+- `library.list_roms`: queries `GET /api/roms` filtered by `platform_id`, `collection_id`, `search_term`, `limit`, and `offset` and returns sanitized game metadata.
+- `library.get_stats`: reads live server totals from `GET /api/stats` and per-platform breakdowns from `GET /api/platforms`.
 
-- All game metadata, ratings, playtime logs, save-state slot notes, cheat entries, and curated collections are stored locally in your browser's `localStorage` on this device.
-- Local `.rom` and `.sav` files dropped into the checksum analyzer are hashed entirely in memory inside your browser using the Web Crypto API and are never uploaded or transmitted anywhere.
-- Only the catalog summary or the specific game and question you submit inside **AI Retro Historian** are sent to your configured Nimi Runtime model.
+All operations fail closed when no RomM server is connected or when invalid arguments are supplied, and they never expose your RomM tokens or passwords.
+
+## Data Handling & Security
+
+- **Scoped Main-Process Proxy** — All RomM API requests and cover artwork requests flow through a desktop main-process proxy restricted strictly to your configured RomM server origin (`403` for any unconfigured host, cloud metadata address, or link-local SSRF target). Auth headers are attached exclusively inside the main process, credential headers (`Authorization`, `Cookie`, `x-api-key`) are stripped on bodyless cross-origin redirects, and cross-origin redirects carrying a request body fail closed (`403`, zero bytes forwarded).
+- **Local Storage on This PC** — Your RomM server origin, verified user summary, allowlist, and credentials are saved only inside the Nimi Host profile under `userData/romm-companion/` (`connection.json` and `proxy-allowlist.json`), encrypted with OS `safeStorage` when available or owner-only (`0600`) file permissions.
+- **Zero Publisher Telemetry** — This companion talks solely to the self-hosted RomM server you configure and collects no analytics, ads, or crash telemetry.
 
 ## Limitations
 
-- This standalone local-first edition runs completely in the browser without requiring Python, FastAPI, MariaDB, Redis, Docker, or a remote ROM host server; it catalogs metadata, checksums, save-state notes, and cheats rather than hosting copyrighted ROM binaries or running embedded emulator cores.
-- Box-art sleeves are rendered locally as custom platform-specific SVG artwork with zero external image hotlinks.
+- Requires an existing self-hosted RomM server reachable from this PC.
+- ROM uploads, metadata rescans, server administration, and browser-embedded emulator playback remain in your RomM web interface or dedicated desktop emulators.
+- **Retro Guide Copilot** requires a text-generation model configured in Nimi Runtime.
 
 ## Help & Upstream Project
 
-- RomM Nimi adaptation & issue tracker: https://github.com/nimiplatform/romm/issues
+- RomM Nimi companion issues & support: https://github.com/nimiplatform/romm/issues
 - Upstream RomM project (AGPL-3.0): https://github.com/rommapp/romm
-- RomM official documentation & community: https://romm.app
+- RomM official documentation: https://docs.romm.app
