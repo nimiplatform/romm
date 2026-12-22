@@ -13,7 +13,19 @@ export interface RommHostAuthRequest {
   readonly token?: string;
 }
 
+export type RommReconnectReason =
+  | 'legacy-plaintext-purged'
+  | 'encryption-unavailable'
+  | 'session-only-reconnect';
+
+export interface RommReconnectHint {
+  readonly serverUrl: string;
+  readonly username: string | null;
+  readonly reason: RommReconnectReason;
+}
+
 export interface RommHostConnectionInfo {
+  readonly connectionId: string;
   readonly serverUrl: string;
   readonly serverOrigin: string;
   readonly authScheme: 'Bearer' | 'Basic';
@@ -23,6 +35,7 @@ export interface RommHostConnectionInfo {
   readonly userEmail: string | null;
   readonly userRole: string | null;
   readonly connectedAt: string;
+  readonly sessionOnly: boolean;
   readonly proxyBaseUrl: string;
 }
 
@@ -39,6 +52,7 @@ export interface RommHostVerifiedInfo {
 
 export interface RommNimiHostBridge {
   readonly getConnection: () => Promise<RommHostConnectionInfo | null>;
+  readonly getReconnectHint?: () => Promise<RommReconnectHint | null>;
   readonly testConnection: (payload: RommHostAuthRequest) => Promise<RommHostVerifiedInfo>;
   readonly connect: (payload: RommHostAuthRequest) => Promise<RommHostConnectionInfo>;
   readonly disconnect: () => Promise<{ readonly ok: boolean }>;

@@ -1,11 +1,16 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
 import type { NimiIntegrationProviderCall } from '@nimiplatform/sdk/app';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  createRommSessionLifecycleHandlers,
   LIBRARY_GET_STATS_OP,
   LIBRARY_LIST_PLATFORMS_OP,
   LIBRARY_LIST_ROMS_OP,
   ROMM_LIBRARY_INTEGRATION_ID,
   RommLibraryCompanion,
+  type RommCompanionHandle,
   type RommLibraryIntegrationClient,
 } from '../../src-electron/romm-library-companion';
 import {
@@ -33,7 +38,17 @@ function createMockIntegrationClient(
         integrationId: input.integrationId,
         operationNames: input.operations.map((op) => op.name),
       });
-      return { targetRef: 'target-romm-1' };
+      return {
+        targetRef: 'target-romm-1',
+        displayName: input.displayName,
+        integrationId: input.integrationId,
+        accountLabel: 'local-test',
+        kind: 'app',
+        available: true,
+        skill: input.skill,
+        operations: [],
+        permittedOperations: [],
+      } as unknown as Awaited<ReturnType<RommLibraryIntegrationClient['registerProvider']>>;
     },
     async pollProvider() {
       if (!delivered) {
@@ -49,9 +64,11 @@ function createMockIntegrationClient(
         resultJson: input.resultJson ?? '',
         errorCode: input.errorCode ?? '',
       });
+      return {} as Awaited<ReturnType<RommLibraryIntegrationClient['completeProvider']>>;
     },
     async unregisterProvider(input) {
       unregistered.push(input.targetRef);
+      return {} as Awaited<ReturnType<RommLibraryIntegrationClient['unregisterProvider']>>;
     },
   };
 
@@ -202,22 +219,28 @@ describe('RomM cross-app integration provider (io.github.nimiplatform.romm.libra
         callId: 'call-platforms-1',
         targetRef: 'target-romm-1',
         consumerRef: 'consumer-app-1',
+        consumerDisplayName: 'Test Consumer',
         operation: LIBRARY_LIST_PLATFORMS_OP,
         inputJson: '{}',
+        inputAssets: [],
       },
       {
         callId: 'call-stats-2',
         targetRef: 'target-romm-1',
         consumerRef: 'consumer-app-1',
+        consumerDisplayName: 'Test Consumer',
         operation: LIBRARY_GET_STATS_OP,
         inputJson: '{}',
+        inputAssets: [],
       },
       {
         callId: 'call-invalid-3',
         targetRef: 'target-romm-1',
         consumerRef: 'consumer-app-1',
+        consumerDisplayName: 'Test Consumer',
         operation: LIBRARY_LIST_ROMS_OP,
         inputJson: JSON.stringify({ forbiddenKey: true }),
+        inputAssets: [],
       },
     ]);
 
@@ -252,5 +275,64 @@ describe('RomM cross-app integration provider (io.github.nimiplatform.romm.libra
     expect(invalidCompletion?.resultJson).toBe('');
 
     expect(mock.unregistered).toEqual(['target-romm-1']);
+  });
+
+  it('unconditionally tears down companion and resets account-scoped renderer onSessionInvalidated regardless of cause.retryable', async () => {
+    let stopCount = 0;
+    let resetCount = 0;
+    let createdCount = 0;
+
+    const lifecycle = createRommSessionLifecycleHandlers({
+      createCompanion: (): RommCompanionHandle => {
+        createdCount += 1;
+        return {
+          serve: async () => undefined,
+          stop: () => {
+            stopCount += 1;
+          },
+        };
+      },
+      resetRenderer: () => {
+        resetCount += 1;
+      },
+    });
+
+    const fakeServices = {} as NimiElectronAppBusinessServices;
+
+    // 1. Retryable maintenance failure MUST still stop companion and reset renderer unconditionally.
+    lifecycle.onSessionReady(fakeServices);
+    expect(createdCount).toBe(1);
+    expect(lifecycle.getActiveCompanion()).toBeDefined();
+
+    lifecycle.onSessionInvalidated({
+      retryable: true,
+      code: 'TRANSIENT_DISCONNECT',
+      message: 'Temporary transport loss',
+    });
+    expect(stopCount).toBe(1);
+    expect(resetCount).toBe(1);
+    expect(lifecycle.getActiveCompanion()).toBeUndefined();
+
+    // 2. Non-retryable revocation MUST also stop companion and reset renderer unconditionally.
+    lifecycle.onSessionReady(fakeServices);
+    expect(createdCount).toBe(2);
+    expect(lifecycle.getActiveCompanion()).toBeDefined();
+
+    lifecycle.onSessionInvalidated({
+      retryable: false,
+      code: 'SESSION_REVOKED',
+      message: 'Session revoked',
+    });
+    expect(stopCount).toBe(2);
+    expect(resetCount).toBe(2);
+    expect(lifecycle.getActiveCompanion()).toBeUndefined();
+
+    // 3. Static check: src-electron/main.ts wires unconditional invalidation with zero cause.retryable retention.
+    const mainSource = await readFile(
+      path.resolve(process.cwd(), 'src-electron', 'main.ts'),
+      'utf8',
+    );
+    expect(mainSource).toContain('onSessionInvalidated: sessionLifecycle.onSessionInvalidated');
+    expect(mainSource).not.toMatch(/retryable/u);
   });
 });

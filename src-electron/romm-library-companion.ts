@@ -340,6 +340,7 @@ export class RommLibraryCompanion {
     const proxyBase = encodeRommProxyBaseUrl(
       connection.serverUrl,
       INTERNAL_ROMM_COMPANION_ORIGIN,
+      connection.connectionId,
     );
 
     const callProxyGet = async (apiPath: string): Promise<Response> => {
@@ -350,8 +351,9 @@ export class RommLibraryCompanion {
       return handleRommProxyRequest(req, {
         allowlist: this.allowlist,
         fetchImpl: this.fetchImpl,
-        getAuthHeaderForOrigin: (origin) => this.connectionStore.getAuthHeaderForOrigin(origin),
+        getActiveConnection: () => this.connectionStore.getActiveConnection(),
         rendererOrigin: INTERNAL_ROMM_COMPANION_ORIGIN,
+        requireActiveConnection: true,
         signal,
         timeoutMs: 20_000,
       });
@@ -552,4 +554,50 @@ export class RommLibraryCompanion {
       this.active.delete(call.callId);
     }
   }
+}
+
+export interface RommCompanionHandle {
+  serve(): Promise<void>;
+  stop(): void;
+}
+
+export function createRommSessionLifecycleHandlers(options: {
+  readonly createCompanion: (
+    services: NimiElectronAppBusinessServices,
+  ) => RommCompanionHandle | null;
+  readonly resetRenderer: () => void;
+  readonly onCompanionError?: (error: unknown) => void;
+}): {
+  readonly onSessionReady: (services: NimiElectronAppBusinessServices) => void;
+  readonly onSessionInvalidated: (cause?: unknown) => void;
+  readonly stopActiveCompanion: () => void;
+  readonly getActiveCompanion: () => RommCompanionHandle | undefined;
+} {
+  let activeCompanion: RommCompanionHandle | undefined;
+
+  const stopActiveCompanion = (): void => {
+    activeCompanion?.stop();
+    activeCompanion = undefined;
+  };
+
+  return {
+    onSessionReady: (services) => {
+      stopActiveCompanion();
+      const nextCompanion = options.createCompanion(services);
+      if (!nextCompanion) {
+        return;
+      }
+      activeCompanion = nextCompanion;
+      void nextCompanion.serve().catch((error: unknown) => {
+        options.onCompanionError?.(error);
+      });
+    },
+    // Unconditional session invalidation: never inspect or retain state on cause.retryable.
+    onSessionInvalidated: (_cause?: unknown) => {
+      stopActiveCompanion();
+      options.resetRenderer();
+    },
+    stopActiveCompanion,
+    getActiveCompanion: () => activeCompanion,
+  };
 }

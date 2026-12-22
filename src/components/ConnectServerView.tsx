@@ -17,16 +17,30 @@ import type {
   RommHostAuthRequest,
   RommHostConnectionInfo,
   RommHostVerifiedInfo,
+  RommReconnectHint,
 } from '@/nimi-elements';
 
 interface ConnectServerViewProps {
   readonly initialServerUrl?: string;
+  readonly reconnectHint?: RommReconnectHint | null;
   readonly onConnected: (connection: RommHostConnectionInfo) => void;
   readonly onCancelSwitch?: () => void;
 }
 
+function formatReconnectNotice(hint: RommReconnectHint): string {
+  switch (hint.reason) {
+    case 'legacy-plaintext-purged':
+      return 'A previously stored unencrypted RomM credential was removed for security. Sign in again to reconnect.';
+    case 'encryption-unavailable':
+      return 'Your saved RomM credential could not be decrypted because OS credential encryption is unavailable. Sign in again to connect for this session.';
+    case 'session-only-reconnect':
+      return 'Your previous connection was session-only (credentials were not saved to disk). Sign in again to reconnect.';
+  }
+}
+
 export const ConnectServerView: React.FC<ConnectServerViewProps> = ({
   initialServerUrl = '',
+  reconnectHint = null,
   onConnected,
   onCancelSwitch,
 }) => {
@@ -149,6 +163,21 @@ export const ConnectServerView: React.FC<ConnectServerViewProps> = ({
         </div>
 
         <form onSubmit={handleConnect} className="space-y-4">
+          {reconnectHint && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 p-3 rounded-lg text-xs"
+              style={{
+                backgroundColor: 'var(--rm-amber-soft)',
+                color: 'var(--rm-amber)',
+                border: '1px solid color-mix(in srgb, var(--rm-amber) 35%, transparent)',
+              }}
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{formatReconnectNotice(reconnectHint)}</span>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="romm-server-url"
@@ -436,9 +465,11 @@ export const ConnectServerView: React.FC<ConnectServerViewProps> = ({
         >
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--rm-accent)' }} />
           <p className="m-0 leading-relaxed">
-            Credentials are stored locally inside the desktop host profile (encrypted with OS
-            safeStorage when available) and attached exclusively by the scoped main-process proxy
-            for this RomM origin. This companion does not bundle a RomM server or demo ROMs.
+            Credentials are encrypted with OS safeStorage inside the desktop host profile and
+            attached exclusively by the scoped main-process proxy for this RomM origin and active
+            session. When OS encryption is unavailable, credentials stay strictly in session-only
+            memory and are never written to disk. This companion does not bundle a RomM server,
+            emulator, or demo ROMs.
           </p>
         </div>
       </div>

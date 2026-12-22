@@ -125,32 +125,38 @@ describe('RomM Retro Guide Copilot (guide slot, grounded live library context)',
     const fakeRequireRuntime: RequireRuntimeFn = async (opts) => {
       capturedSlotId = opts?.slotId;
       const scopeController = new AbortController();
-      return {
-        ok: true,
-        scope: {
-          signal: scopeController.signal,
-          client: {
-            ai: {
-              text: {
-                async streamTurn(input: NimiLocalAppTextTurnInput) {
-                  capturedTurnInput = input;
-                  async function* generate(): AsyncGenerator<NimiLocalAppTextTurnEvent> {
-                    for (const chunk of mockChunks) {
-                      yield { type: 'delta', text: chunk } as NimiLocalAppTextTurnEvent;
+        return {
+          ok: true,
+          scope: {
+            viewKey: 'connection-test-1',
+            features: {
+              modelSettings: true,
+              localAgents: false,
+              agentManagement: false,
+            },
+            signal: scopeController.signal,
+            client: {
+              ai: {
+                text: {
+                  async streamTurn(input: NimiLocalAppTextTurnInput) {
+                    capturedTurnInput = input;
+                    async function* generate(): AsyncGenerator<NimiLocalAppTextTurnEvent> {
+                      for (const chunk of mockChunks) {
+                        yield { type: 'delta', text: chunk } as NimiLocalAppTextTurnEvent;
+                      }
+                      yield { type: 'completed' } as NimiLocalAppTextTurnEvent;
                     }
-                    yield { type: 'completed' } as NimiLocalAppTextTurnEvent;
-                  }
-                  const iter = generate();
-                  return {
-                    [Symbol.asyncIterator]: () => iter,
-                    cancel: async () => undefined,
-                  };
+                    const iter = generate();
+                    return {
+                      [Symbol.asyncIterator]: () => iter,
+                      cancel: async () => undefined,
+                    };
+                  },
                 },
               },
             },
           },
-        },
-      } as Awaited<ReturnType<RequireRuntimeFn>>;
+        } as unknown as Awaited<ReturnType<RequireRuntimeFn>>;
     };
 
     const outcome = await runRetroGuide({
@@ -175,10 +181,10 @@ describe('RomM Retro Guide Copilot (guide slot, grounded live library context)',
   it('returns connection-required without faking output when Nimi Runtime is disconnected', async () => {
     const blockedRequireRuntime: RequireRuntimeFn = async () => ({
       ok: false,
-      reason: 'not-connected',
+      reason: 'disconnected',
       reasonCode: NIMI_CONNECTION_REQUIRED_REASON_CODE,
       prompted: true,
-    }) as Awaited<ReturnType<RequireRuntimeFn>>;
+    });
 
     const outcome = await runRetroGuide({
       mode: 'curation',

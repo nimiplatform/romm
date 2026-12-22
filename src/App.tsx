@@ -33,8 +33,8 @@ import {
   type RommPlatform,
   type RommRom,
 } from '@/api/romm-client';
-import type { RommHostConnectionInfo } from '@/nimi-elements';
-import { attachPassiveNimiLifecycle } from '@/nimi/runtime';
+import type { RommHostConnectionInfo, RommReconnectHint } from '@/nimi-elements';
+import { abortAllActiveNimiOperations, attachPassiveNimiLifecycle } from '@/nimi/runtime';
 import type { RetroGuideMode } from '@/nimi/retro-guide';
 import { ConnectServerView } from './components/ConnectServerView';
 import { GameDetailModal } from './components/GameDetailModal';
@@ -49,6 +49,7 @@ const PAGE_LIMIT = 48;
 export const App: React.FC = () => {
   const [booting, setBooting] = useState(true);
   const [connection, setConnection] = useState<RommHostConnectionInfo | null>(null);
+  const [reconnectHint, setReconnectHint] = useState<RommReconnectHint | null>(null);
   const [switchingServer, setSwitchingServer] = useState(false);
 
   const [section, setSection] = useState<WorkspaceSection>('games');
@@ -76,12 +77,19 @@ export const App: React.FC = () => {
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideInitialMode, setGuideInitialMode] = useState<RetroGuideMode | undefined>(undefined);
   const [guideFocusedRom, setGuideFocusedRom] = useState<RommRom | RommDetailedRom | null>(null);
+  const [guideSessionEpoch, setGuideSessionEpoch] = useState(0);
 
+  const sidebarAbortRef = useRef<AbortController | null>(null);
   const romsAbortRef = useRef<AbortController | null>(null);
+  const romDetailAbortRef = useRef<AbortController | null>(null);
 
   // Passive Nimi lifecycle listener only — never triggers requireNimiRuntime on startup.
   useEffect(() => {
-    return attachPassiveNimiLifecycle();
+    return attachPassiveNimiLifecycle({
+      onAccountSessionCleared: () => {
+        setGuideSessionEpoch((prev) => prev + 1);
+      },
+    });
   }, []);
 
   // Load saved RomM server connection from main-process store on startup.
@@ -89,13 +97,18 @@ export const App: React.FC = () => {
     let active = true;
     const loadSaved = async () => {
       try {
-        const saved = await window.rommNimiHost?.getConnection();
+        const [saved, hint] = await Promise.all([
+          window.rommNimiHost?.getConnection(),
+          window.rommNimiHost?.getReconnectHint?.().catch(() => null),
+        ]);
         if (active) {
           setConnection(saved ?? null);
+          setReconnectHint(saved ? null : (hint ?? null));
         }
       } catch {
         if (active) {
           setConnection(null);
+          setReconnectHint(null);
         }
       } finally {
         if (active) {
@@ -131,21 +144,32 @@ export const App: React.FC = () => {
 
   const loadSidebarData = useCallback(async () => {
     if (!client) return;
+    sidebarAbortRef.current?.abort();
+    const controller = new AbortController();
+    sidebarAbortRef.current = controller;
+
     setLoadingSidebar(true);
     try {
       const [platformList, collectionList] = await Promise.all([
-        client.listPlatforms(),
-        client.listCollections().catch(() => [] as readonly RommCollection[]),
+        client.listPlatforms(controller.signal),
+        client.listCollections(controller.signal).catch(() => [] as readonly RommCollection[]),
       ]);
+      if (controller.signal.aborted) {
+        return;
+      }
       const sortedPlatforms = [...platformList].sort(
         (a, b) => b.rom_count - a.rom_count || getPlatformDisplayName(a).localeCompare(getPlatformDisplayName(b)),
       );
       setPlatforms(sortedPlatforms);
       setCollections(collectionList);
     } catch (cause) {
-      setErrorMessage(cause instanceof Error ? cause.message : String(cause));
+      if (!controller.signal.aborted) {
+        setErrorMessage(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
-      setLoadingSidebar(false);
+      if (!controller.signal.aborted) {
+        setLoadingSidebar(false);
+      }
     }
   }, [client]);
 
@@ -184,6 +208,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!client) return;
     void loadSidebarData();
+    return () => {
+      sidebarAbortRef.current?.abort();
+    };
   }, [client, loadSidebarData]);
 
   useEffect(() => {
@@ -196,51 +223,77 @@ export const App: React.FC = () => {
 
   const handleOpenRomDetail = useCallback(
     async (rom: RommRom) => {
+      romDetailAbortRef.current?.abort();
+      const controller = new AbortController();
+      romDetailAbortRef.current = controller;
+
       setSelectedRom(rom);
       setSelectedRomDetail(null);
       setRomDetailError(null);
       if (!client) return;
       setLoadingRomDetail(true);
       try {
-        const detailed = await client.getRom(rom.id);
-        setSelectedRomDetail(detailed);
+        const detailed = await client.getRom(rom.id, controller.signal);
+        if (!controller.signal.aborted) {
+          setSelectedRomDetail(detailed);
+        }
       } catch (cause) {
-        setRomDetailError(cause instanceof Error ? cause.message : String(cause));
+        if (!controller.signal.aborted) {
+          setRomDetailError(cause instanceof Error ? cause.message : String(cause));
+        }
       } finally {
-        setLoadingRomDetail(false);
+        if (!controller.signal.aborted) {
+          setLoadingRomDetail(false);
+        }
       }
     },
     [client],
   );
 
-  const handleDisconnect = async () => {
-    await window.rommNimiHost?.disconnect();
-    setConnection(null);
-    setSwitchingServer(false);
+  const resetLibraryWorkspaceState = useCallback(() => {
+    sidebarAbortRef.current?.abort();
+    sidebarAbortRef.current = null;
+    romsAbortRef.current?.abort();
+    romsAbortRef.current = null;
+    romDetailAbortRef.current?.abort();
+    romDetailAbortRef.current = null;
+    abortAllActiveNimiOperations();
+
+    setSection('games');
     setPlatforms([]);
     setCollections([]);
     setRoms([]);
     setTotalRoms(0);
+    setLoadingSidebar(false);
+    setLoadingRoms(false);
     setSelectedPlatformId(null);
     setSelectedCollectionId(null);
     setSelectedRom(null);
     setSelectedRomDetail(null);
+    setLoadingRomDetail(false);
+    setRomDetailError(null);
     setSearchInput('');
     setAppliedSearch('');
     setOffset(0);
     setErrorMessage(null);
+    setGuideOpen(false);
+    setGuideInitialMode(undefined);
+    setGuideFocusedRom(null);
+  }, []);
+
+  const handleDisconnect = async () => {
+    await window.rommNimiHost?.disconnect();
+    resetLibraryWorkspaceState();
+    setConnection(null);
+    setReconnectHint(null);
+    setSwitchingServer(false);
   };
 
   const handleConnected = (next: RommHostConnectionInfo) => {
+    resetLibraryWorkspaceState();
     setConnection(next);
+    setReconnectHint(null);
     setSwitchingServer(false);
-    setSection('games');
-    setSelectedPlatformId(null);
-    setSelectedCollectionId(null);
-    setSearchInput('');
-    setAppliedSearch('');
-    setOffset(0);
-    setErrorMessage(null);
   };
 
   const handleSearchSubmit = (event: React.FormEvent) => {
@@ -289,7 +342,8 @@ export const App: React.FC = () => {
   if (!connection || switchingServer || !client) {
     return (
       <ConnectServerView
-        initialServerUrl={connection?.serverUrl ?? ''}
+        initialServerUrl={connection?.serverUrl ?? reconnectHint?.serverUrl ?? ''}
+        reconnectHint={connection ? null : reconnectHint}
         onConnected={handleConnected}
         onCancelSwitch={connection ? () => setSwitchingServer(false) : undefined}
       />
@@ -440,6 +494,11 @@ export const App: React.FC = () => {
                   ? ` · v${connection.serverVersion.replace(/^v/iu, '')}`
                   : ''}
               </div>
+              {connection.sessionOnly && (
+                <div className="text-[10px] truncate" style={{ color: 'var(--rm-amber)' }}>
+                  Session-only (not saved to disk)
+                </div>
+              )}
             </div>
           </div>
 
@@ -688,7 +747,9 @@ export const App: React.FC = () => {
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold truncate">{collection.name}</span>
                           {collection.is_favorite && (
-                            <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--rm-rose)' }} />
+                            <span title="Favorite collection" aria-label="Favorite collection">
+                              <Heart className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--rm-rose)' }} />
+                            </span>
                           )}
                         </div>
                         {collection.description && (
@@ -926,6 +987,7 @@ export const App: React.FC = () => {
       />
 
       <RetroGuideDrawer
+        key={`${connection.connectionId}:${guideSessionEpoch}`}
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         platforms={platforms}

@@ -14,18 +14,22 @@ import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { RommLibraryCompanion } from './romm-library-companion.js';
 import {
+  createRommSessionLifecycleHandlers,
+  RommLibraryCompanion,
+} from './romm-library-companion.js';
+import {
+  createRommConnectionCoordinator,
   encodeRommProxyBaseUrl,
   handleRommProxyRequest,
   isRommProxyPathname,
   RommConnectionStore,
   RommProxyValidationError,
   RommServerOriginAllowlist,
-  toPublicConnectionProfile,
   toPublicVerifiedConnection,
   verifyRommServerConnection,
   type RommAuthInput,
+  type RommConnectionCoordinator,
   type RommSecretCipher,
 } from './romm-proxy.js';
 
@@ -82,7 +86,25 @@ let resettingRenderer = false;
 let quitting = false;
 let allowlist: RommServerOriginAllowlist | undefined;
 let connectionStore: RommConnectionStore | undefined;
-let companion: RommLibraryCompanion | undefined;
+let connectionCoordinator: RommConnectionCoordinator | undefined;
+let connectionMutationEpoch = 0;
+
+const sessionLifecycle = createRommSessionLifecycleHandlers({
+  createCompanion: (services) => {
+    if (!connectionStore || !allowlist) {
+      return null;
+    }
+    return new RommLibraryCompanion(services.integration, connectionStore, allowlist);
+  },
+  resetRenderer: () => {
+    resetAccountScopedRenderer();
+  },
+  onCompanionError: (error) => {
+    process.stderr.write(
+      `[romm-library-companion] ${error instanceof Error ? error.message : 'Unavailable'}\n`,
+    );
+  },
+});
 
 app.setName('RomM');
 if (process.platform === 'win32') {
@@ -179,31 +201,23 @@ void app.whenReady().then(async () => {
     },
     chromeHost,
     ipcMain,
-    onSessionReady: (services) => {
-      companion?.stop();
-      if (!connectionStore || !allowlist) {
-        return;
-      }
-      const nextCompanion = new RommLibraryCompanion(
-        services.integration,
-        connectionStore,
-        allowlist,
-      );
-      companion = nextCompanion;
-      void nextCompanion.serve().catch((error: unknown) => {
-        process.stderr.write(
-          `[romm-library-companion] ${error instanceof Error ? error.message : 'Unavailable'}\n`,
-        );
-      });
-    },
-    onSessionInvalidated: () => {
-      companion?.stop();
-      companion = undefined;
-      resetAccountScopedRenderer();
-    },
+    onSessionReady: sessionLifecycle.onSessionReady,
+    onSessionInvalidated: sessionLifecycle.onSessionInvalidated,
   });
 
   const renderer = new URL(rendererUrl);
+  connectionCoordinator = createRommConnectionCoordinator({
+    store: connectionStore,
+    rendererOrigin: renderer.origin,
+    verifyConnection: verifyRommServerConnection,
+    epoch: {
+      current: () => connectionMutationEpoch,
+      advance: () => {
+        connectionMutationEpoch += 1;
+        return connectionMutationEpoch;
+      },
+    },
+  });
 
   ipcMain.handle('romm:get-connection', async (event) => {
     assertAllowedIpcSender(event);
@@ -216,8 +230,13 @@ void app.whenReady().then(async () => {
     }
     return {
       ...pub,
-      proxyBaseUrl: encodeRommProxyBaseUrl(pub.serverUrl, renderer.origin),
+      proxyBaseUrl: encodeRommProxyBaseUrl(pub.serverUrl, renderer.origin, pub.connectionId),
     };
+  });
+
+  ipcMain.handle('romm:get-reconnect-hint', async (event) => {
+    assertAllowedIpcSender(event);
+    return connectionStore?.getReconnectHint() ?? null;
   });
 
   ipcMain.handle(
@@ -253,34 +272,22 @@ void app.whenReady().then(async () => {
       },
     ) => {
       assertAllowedIpcSender(event);
-      if (!connectionStore) {
+      if (!connectionCoordinator) {
         throw new Error('RomM connection store is not initialized.');
       }
       const serverUrl = typeof payload?.serverUrl === 'string' ? payload.serverUrl : '';
       const auth = parseAuthPayload(payload ?? {});
-      const verified = await verifyRommServerConnection({ serverUrl, auth });
-      const saved = await connectionStore.save({
-        serverUrl: verified.serverUrl,
-        authHeader: verified.authHeader,
-        refreshToken: verified.refreshToken,
-        serverVersion: verified.serverVersion,
-        userId: verified.userId,
-        username: verified.username,
-        userEmail: verified.userEmail,
-        userRole: verified.userRole,
-      });
-      const pub = toPublicConnectionProfile(saved);
-      return {
-        ...pub,
-        proxyBaseUrl: encodeRommProxyBaseUrl(pub.serverUrl, renderer.origin),
-      };
+      return connectionCoordinator.connect({ serverUrl, auth });
     },
   );
 
   ipcMain.handle('romm:disconnect', async (event) => {
     assertAllowedIpcSender(event);
-    await connectionStore?.clear();
-    return { ok: true };
+    if (!connectionCoordinator) {
+      await connectionStore?.clear();
+      return { ok: true };
+    }
+    return connectionCoordinator.disconnect();
   });
 
   protocol.handle(renderer.protocol.slice(0, -1), async (request) => {
@@ -298,9 +305,9 @@ void app.whenReady().then(async () => {
       }
       return handleRommProxyRequest(request, {
         allowlist,
-        getAuthHeaderForOrigin: (origin) =>
-          connectionStore?.getAuthHeaderForOrigin(origin) ?? null,
+        getActiveConnection: () => connectionStore?.getActiveConnection() ?? null,
         rendererOrigin: renderer.origin,
+        requireActiveConnection: true,
       });
     }
 
@@ -329,6 +336,9 @@ void app.whenReady().then(async () => {
     try {
       requestedPath = decodeURIComponent(url.pathname);
     } catch {
+      return new Response(null, { status: 400 });
+    }
+    if (requestedPath.includes('\0')) {
       return new Response(null, { status: 400 });
     }
     const resolvedFile = path.resolve(baseDir, `.${requestedPath}`);
@@ -364,8 +374,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   quitting = true;
-  companion?.stop();
-  companion = undefined;
+  sessionLifecycle.stopActiveCompanion();
 });
 
 async function createMainWindow(): Promise<void> {

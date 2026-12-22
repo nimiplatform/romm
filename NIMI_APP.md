@@ -36,14 +36,14 @@ All operations fail closed when no RomM server is connected or when invalid argu
 
 ## Data Handling & Security
 
-- **Scoped Main-Process Proxy** — All RomM API requests and cover artwork requests flow through a desktop main-process proxy restricted strictly to your configured RomM server origin (`403` for any unconfigured host, cloud metadata address, or link-local SSRF target). Auth headers are attached exclusively inside the main process, credential headers (`Authorization`, `Cookie`, `x-api-key`) are stripped on bodyless cross-origin redirects, and cross-origin redirects carrying a request body fail closed (`403`, zero bytes forwarded).
-- **Local Storage on This PC** — Your RomM server origin, verified user summary, allowlist, and credentials are saved only inside the Nimi Host profile under `userData/romm-companion/` (`connection.json` and `proxy-allowlist.json`), encrypted with OS `safeStorage` when available or owner-only (`0600`) file permissions.
+- **Scoped Main-Process Proxy** — All RomM API requests and cover artwork requests flow through an Electron main-process proxy bound strictly to your selected RomM server origin, configured base path, and active session `connectionId` (`403` for any unconfigured host, cloud metadata address, link-local SSRF target, path traversal, or stale session). Auth headers are injected exclusively inside the main process (never forwarded from or exposed back to the renderer), credential headers (`Authorization`, `Cookie`, `x-api-key`, and token headers) plus credential query parameters are stripped on bodyless cross-origin redirects, and all cross-origin `307`/`308` redirects fail closed (`403`, zero bytes forwarded).
+- **Encrypted Credential Storage & Session-Only Fail-Closed Mode** — Your RomM server URL, verified user summary, allowlist, and credentials are saved with serialized atomic owner-only (`0600`) writes inside the Nimi Host profile under `userData/romm-companion/` (`connection.json` and `proxy-allowlist.json`), with auth credentials encrypted via Electron `safeStorage`. Credentials are never written in plaintext or to `localStorage`: if OS encryption is unavailable, credentials remain strictly in session-only process memory and the disk allowlist is cleared; any legacy plaintext secrets are automatically purged on load, save, or disconnect.
 - **Zero Publisher Telemetry** — This companion talks solely to the self-hosted RomM server you configure and collects no analytics, ads, or crash telemetry.
 
 ## Limitations
 
 - Requires an existing self-hosted RomM server reachable from this PC.
-- ROM uploads, metadata rescans, server administration, and browser-embedded emulator playback remain in your RomM web interface or dedicated desktop emulators.
+- Provides honest read-only library metadata, cover art lookup, and favorites/collections readback only — ROM downloads, ROM execution, emulator launching, ROM uploads, metadata rescans, and server administration remain in your RomM web interface or dedicated desktop emulators.
 - **Retro Guide Copilot** requires a text-generation model configured in Nimi Runtime.
 
 ## Help & Upstream Project

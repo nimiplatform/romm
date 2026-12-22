@@ -2,7 +2,6 @@ schema_version: 2
 manifest_role: submitted-input
 profile: standalone
 app_id: io.github.nimiplatform.romm
-public_slug: romm
 carriers:
   - native
 surface_tone: auto
@@ -27,10 +26,10 @@ storage_policy:
   kind: app-owned-os-storage
   os_storage_disclosure:
     - path_pattern: Electron userData within the Nimi host profile (romm-companion/connection.json)
-      purpose: Stores your configured RomM server origin URL, server version, verified user summary, and auth credentials (encrypted with Electron safeStorage when available, or owner-only 0600 file fallback) used solely by the scoped main-process proxy
+      purpose: Stores your configured RomM server URL, server version, verified user summary, and Electron safeStorage-encrypted auth credentials (never written in plaintext; if OS encryption is unavailable, credentials stay in memory for the current session only and any legacy plaintext secrets are purged) used solely by the scoped main-process proxy
       expected_size_band: Under 64 KiB
     - path_pattern: Electron userData within the Nimi host profile (romm-companion/proxy-allowlist.json)
-      purpose: Machine-local allowlist restricting the main-process RomM proxy strictly to your configured HTTP/HTTPS RomM server origin
+      purpose: Machine-local allowlist restricting the main-process RomM proxy strictly to your configured HTTP/HTTPS RomM server origin (cleared on disk when disconnected or operating in session-only mode)
       expected_size_band: Under 64 KiB
 local_development:
   electron:
