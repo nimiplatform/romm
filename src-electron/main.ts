@@ -121,7 +121,7 @@ const chromeHost = createNimiElectronAppChromeHost({
       Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]),
     setApplicationMenu: (menu) => Menu.setApplicationMenu(menu as Electron.Menu | null),
   },
-  metadata: { name: 'RomM', version: '0.1.0' },
+  metadata: { name: 'RomM', version: app.getVersion() },
   titleBarStyle: 'native',
 });
 

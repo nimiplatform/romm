@@ -7,38 +7,43 @@ This app is a **real RomM companion client** — it does not bundle FastAPI, Mar
 ## First Steps
 
 1. **Have your self-hosted RomM server ready** — Ensure your RomM server is reachable over your local network (`http://192.168.x.x:8080`, `http://127.0.0.1:8080`) or HTTPS (`https://romm.example.com`).
-2. **Connect your server** — Launch RomM in Nimi, enter your server URL, and authenticate using either:
-   - **Username & Password** (exchanges credentials for an OAuth2 Bearer token via `POST /api/token`, or optional HTTP Basic Auth), or
-   - **API / Client Token** (attaches a user-supplied Bearer token).
-   Click **Test Connection** to verify `GET /api/heartbeat` and `GET /api/users/me`, then click **Connect**.
+2. **Connect your server** — Launch RomM in Nimi and enter your server URL. Choose **Username & Password** or **API / Client Token**. Check the address before you continue. Both **Test Connection** and **Connect** send your sign-in details to the server you enter. Testing is optional. Choose **Connect** to open your library.
 3. **Browse platforms, collections, and game details** — Navigate platforms with real ROM counts in the sidebar, switch to **Collections** (`GET /api/collections`), search across titles (`GET /api/roms`), toggle between Grid and List layouts, and click any title to inspect full metadata (`GET /api/roms/{id}`), including genres, regions, release year, file size, summary, and proxied cover art.
-4. **Switch or disconnect anytime** — Use **Switch Server** or **Disconnect** in the sidebar to clear your saved server credentials and proxy allowlist on this PC.
+
+## Switch servers or disconnect
+
+Choose **Switch Server** in the sidebar to enter a different server or account. Your current connection stays active while the form is open, including during **Test Connection**. Choose **Cancel** to return to the same library. Choose **Connect** to verify the new details and replace the current connection. If verification fails, your existing connection stays in place.
+
+**Sharing this computer?** Signing out of Nimi or switching Nimi accounts leaves your RomM connection in place. Choose **Disconnect** in the RomM sidebar to end the connection and clear the saved server and user details, credentials and proxy allowlist from this local profile. **Wait for the sign-in form to reappear before handing over the computer.** Your account and library remain on the server.
 
 ## On-Demand Retro Guide Copilot (Nimi Runtime)
 
-Press **`Alt+R`** or click **Retro Guide** in the toolbar whenever you want on-demand retro gaming assistance grounded strictly in your live connected RomM library (`guide` text generation slot):
+Press **`Alt+R`** or click **Retro Guide** in the toolbar. Choose a topic and optionally enter a question.
 
-- **What to Play Next** — Recommends backlog picks directly from the real platforms and games currently loaded from your RomM server.
-- **Spoiler-Free Tips & Controls** — Provides spoiler-free progression tips and manual-style control reminders grounded in the selected game's real platform, genres, regions, and metadata.
-- **Collection Curation** — Suggests themed collections and library organization ideas built strictly from your live RomM catalog and existing collections.
+- **What to Play** — Ask for picks from the games you have loaded.
+- **Tips & Controls** — Ask for spoiler-free hints or control reminders for the selected game.
+- **Collections** — Get ideas for grouping games into themed collections.
 
-Connecting to your RomM server and browsing your entire library work directly without Nimi sign-in. Connecting Nimi Runtime is requested only on demand when you invoke the Retro Guide Copilot or register cross-app integrations.
+You can browse without signing in to Nimi. **Ask Retro Guide** sends your question, current filter, selected game details and a sample of loaded platforms, games and collections to the model configured in Nimi Runtime. This can include ratings, play status and collection descriptions.
+
+The guide labels its responses as AI-generated. Check the suggestions before sharing them. **Copy** puts only the response text on your clipboard, without the AI label.
 
 ## Cross-App Library Integration
 
-When connected to Nimi Runtime, RomM registers the read-only integration `io.github.nimiplatform.romm.library.v1` backed live by your connected RomM server:
+When connected to Nimi Runtime, RomM offers three read-only operations. Each requires approval in Home. Approved apps receive your current RomM server address with the results.
 
-- `library.list_platforms`: lists real retro platforms and ROM counts from `GET /api/platforms`.
-- `library.list_roms`: queries `GET /api/roms` filtered by `platform_id`, `collection_id`, `search_term`, `limit`, and `offset` and returns sanitized game metadata.
-- `library.get_stats`: reads live server totals from `GET /api/stats` and per-platform breakdowns from `GET /api/platforms`.
+- `library.list_platforms` lists platforms and ROM counts.
+- `library.list_roms` searches games and returns metadata such as titles, file names, sizes, genres and cover paths.
+- `library.get_stats` returns the server version, platform and game counts, storage totals and counts of saves, states and screenshots.
 
-All operations fail closed when no RomM server is connected or when invalid arguments are supplied, and they never expose your RomM tokens or passwords.
+These operations require an active RomM connection. They cannot change your library or retrieve your ROM files, passwords or tokens.
 
 ## Data Handling & Security
 
-- **Scoped Main-Process Proxy** — All RomM API requests and cover artwork requests flow through an Electron main-process proxy bound strictly to your selected RomM server origin, configured base path, and active session `connectionId` (`403` for any unconfigured host, cloud metadata address, link-local SSRF target, path traversal, or stale session). Auth headers are injected exclusively inside the main process (never forwarded from or exposed back to the renderer), credential headers (`Authorization`, `Cookie`, `x-api-key`, and token headers) plus credential query parameters are stripped on bodyless cross-origin redirects, and all cross-origin `307`/`308` redirects fail closed (`403`, zero bytes forwarded).
-- **Encrypted Credential Storage & Session-Only Fail-Closed Mode** — Your RomM server URL, verified user summary, allowlist, and credentials are saved with serialized atomic owner-only (`0600`) writes inside the Nimi Host profile under `userData/romm-companion/` (`connection.json` and `proxy-allowlist.json`), with auth credentials encrypted via Electron `safeStorage`. Credentials are never written in plaintext or to `localStorage`: if OS encryption is unavailable, credentials remain strictly in session-only process memory and the disk allowlist is cleared; any legacy plaintext secrets are automatically purged on load, save, or disconnect.
-- **Zero Publisher Telemetry** — This companion talks solely to the self-hosted RomM server you configure and collects no analytics, ads, or crash telemetry.
+- **Library access** — RomM routes library and cover requests through a local proxy that allows only the active server and session.
+- **Saved connections** — RomM stores your server address, server version, user details and proxy allowlist in the app's local profile. User details can include your username, email and role. RomM uses your operating system's encryption to save credentials for the next launch.
+- **Session-only connections** — If encryption is unavailable, credentials stay in memory and the saved proxy allowlist is cleared. The server and user details remain on disk. You'll need to sign in to RomM again after quitting the app.
+- **Telemetry** — The companion collects no publisher analytics or crash telemetry.
 
 ## Limitations
 
