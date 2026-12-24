@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [rommapp/romm](https://github.com/rommapp/romm)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/romm/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 # RomM Companion (Nimi Desktop)
 
 _Real RomM Retro Game Library Companion connecting directly to your self-hosted RomM server via the official RomM REST API._
